@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Transcript Extractor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #6c63ff;
+      --accent-hover: #5a52e0;
+      --text: #e8eaf6;
+      --text-muted: #7b82a8;
+      --success: #4caf7d;
+      --error: #e05c5c;
+      --badge-yt: #ff3e3e;
+      --badge-fb: #1877f2;
+      --badge-tt: #ee1d52;
+      --badge-tw: #1da1f2;
+      --badge-ig: #c13584;
+      --badge-vm: #1ab7ea;
+      --badge-other: #6c63ff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      max-width: 640px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #6c63ff 0%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p {
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .platforms {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 0.75rem;
+    }
+
+    .platform-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.2rem 0.55rem;
+      border-radius: 99px;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    .badge-yt  { background: var(--badge-yt);  color: #fff; }
+    .badge-fb  { background: var(--badge-fb);  color: #fff; }
+    .badge-tt  { background: var(--badge-tt);  color: #fff; }
+    .badge-tw  { background: var(--badge-tw);  color: #fff; }
+    .badge-ig  { background: var(--badge-ig);  color: #fff; }
+    .badge-vm  { background: var(--badge-vm);  color: #fff; }
+    .badge-more { background: var(--badge-other); color: #fff; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.75rem;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .url-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 0.75rem 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .url-input::placeholder { color: var(--text-muted); }
+    .url-input:focus { border-color: var(--accent); }
+
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 0.75rem 1.4rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-sm {
+      font-size: 0.8rem;
+      padding: 0.4rem 0.85rem;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface2);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .options-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .options-row label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .select-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.82rem;
+      padding: 0.3rem 0.6rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .select-input:focus { border-color: var(--accent); }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.6rem;
+      line-height: 1.4;
+    }
+
+    /* Status area */
+    #status-area {
+      margin-top: 1.5rem;
+      display: none;
+    }
+
+    .status-msg {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-box {
+      background: rgba(224, 92, 92, 0.1);
+      border: 1px solid rgba(224, 92, 92, 0.4);
+      border-radius: 8px;
+      color: var(--error);
+      font-size: 0.88rem;
+      padding: 0.75rem 1rem;
+      line-height: 1.5;
+    }
+
+    /* Result area */
+    #result-area {
+      margin-top: 1.75rem;
+      display: none;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .result-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .meta-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 99px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .meta-badge.platform { border-color: var(--accent); color: var(--accent); }
+
+    .result-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0.25rem;
+      margin-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 0.5rem 0.85rem;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .transcript-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.9rem;
+      line-height: 1.75;
+      padding: 1rem 1.1rem;
+      max-height: 420px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Segments */
+    .segments-list {
+      max-height: 420px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .segment-item {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      font-size: 0.87rem;
+      line-height: 1.5;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+
+    .segment-item:hover { background: #2a2e42; }
+
+    .segment-ts {
+      color: var(--accent);
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding-top: 2px;
+      min-width: 52px;
+    }
+
+    .segment-text { color: var(--text); }
+
+    /* Scrollbar */
+    .transcript-box::-webkit-scrollbar,
+    .segments-list::-webkit-scrollbar { width: 5px; }
+    .transcript-box::-webkit-scrollbar-track,
+    .segments-list::-webkit-scrollbar-track { background: transparent; }
+    .transcript-box::-webkit-scrollbar-thumb,
+    .segments-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    /* Copy feedback */
+    .copied-flash {
+      color: var(--success);
+      font-size: 0.8rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .copied-flash.show { opacity: 1; }
+
+    footer {
+      margin-top: 2rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Video Transcript Extractor</h1>
+    <p>Paste any video link to instantly extract its transcript.</p>
+    <div class="platforms">
+      <span class="platform-badge badge-yt">YouTube</span>
+      <span class="platform-badge badge-fb">Facebook</span>
+      <span class="platform-badge badge-tt">TikTok</span>
+      <span class="platform-badge badge-tw">Twitter/X</span>
+      <span class="platform-badge badge-ig">Instagram</span>
+      <span class="platform-badge badge-vm">Vimeo</span>
+      <span class="platform-badge badge-more">+ many more</span>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="input-row">
+      <input
+        id="url-input"
+        class="url-input"
+        type="url"
+        placeholder="https://www.youtube.com/watch?v=..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button id="extract-btn" class="btn" onclick="extractTranscript()">Extract</button>
+    </div>
+
+    <div class="options-row">
+      <label for="whisper-model">Whisper model (non-YouTube):</label>
+      <select id="whisper-model" class="select-input">
+        <option value="tiny">Tiny (fastest, ~39 MB)</option>
+        <option value="base" selected>Base (fast, ~74 MB)</option>
+        <option value="small">Small (better, ~244 MB)</option>
+        <option value="medium">Medium (good, ~769 MB)</option>
+        <option value="large">Large (best, ~1.5 GB)</option>
+      </select>
+    </div>
+    <p class="hint">
+      YouTube videos use the transcript API (instant). All other platforms download audio and transcribe locally with Whisper — this may take a minute or two depending on video length.
+    </p>
+
+    <!-- Status / loading / error -->
+    <div id="status-area">
+      <div id="loading-msg" class="status-msg" style="display:none">
+        <div class="spinner"></div>
+        <span id="loading-text">Fetching transcript...</span>
+      </div>
+      <div id="error-box" class="error-box" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Results card -->
+  <div id="result-area" class="card" style="margin-top:1.25rem">
+    <div class="result-header">
+      <div class="result-meta">
+        <span id="meta-platform" class="meta-badge platform"></span>
+        <span id="meta-source" class="meta-badge"></span>
+        <span id="meta-title" class="meta-badge" style="display:none"></span>
+      </div>
+      <div class="result-actions">
+        <span id="copied-flash" class="copied-flash">Copied!</span>
+        <button class="btn btn-sm btn-ghost" onclick="copyTranscript()">Copy</button>
+        <button class="btn btn-sm btn-ghost" onclick="downloadTranscript()">Download .txt</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('full', this)">Full Text</button>
+      <button class="tab-btn" onclick="switchTab('segments', this)">Timestamps</button>
+    </div>
+
+    <div id="tab-full" class="tab-panel active">
+      <div id="transcript-text" class="transcript-box"></div>
+    </div>
+
+    <div id="tab-segments" class="tab-panel">
+      <div id="segments-list" class="segments-list"></div>
+    </div>
+  </div>
+
+  <footer>Runs entirely on your machine &mdash; no data leaves your computer.</footer>
+
+  <script>
+    let currentTranscript = '';
+    let currentTitle = '';
+
+    const urlInput = document.getElementById('url-input');
+    const extractBtn = document.getElementById('extract-btn');
+    const statusArea = document.getElementById('status-area');
+    const loadingMsg = document.getElementById('loading-msg');
+    const loadingText = document.getElementById('loading-text');
+    const errorBox = document.getElementById('error-box');
+    const resultArea = document.getElementById('result-area');
+
+    // Allow pressing Enter to submit
+    urlInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') extractTranscript();
+    });
+
+    function formatTime(seconds) {
+      const s = Math.floor(seconds);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+      }
+      return `${m}:${String(sec).padStart(2,'0')}`;
+    }
+
+    function setLoading(isLoading, text) {
+      extractBtn.disabled = isLoading;
+      statusArea.style.display = isLoading ? 'block' : 'none';
+      loadingMsg.style.display = isLoading ? 'flex' : 'none';
+      errorBox.style.display = 'none';
+      if (text) loadingText.textContent = text;
+    }
+
+    function showError(msg) {
+      statusArea.style.display = 'block';
+      loadingMsg.style.display = 'none';
+      errorBox.style.display = 'block';
+      errorBox.textContent = msg;
+      extractBtn.disabled = false;
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + tab).classList.add('active');
+    }
+
+    async function extractTranscript() {
+      const url = urlInput.value.trim();
+      if (!url) {
+        urlInput.focus();
+        return;
+      }
+
+      resultArea.style.display = 'none';
+      currentTranscript = '';
+
+      const isYoutube = /youtube\.com|youtu\.be/.test(url);
+      setLoading(true, isYoutube
+        ? 'Fetching YouTube transcript...'
+        : 'Downloading audio and transcribing with Whisper... (this may take a while)'
+      );
+
+      const whisperModel = document.getElementById('whisper-model').value;
+
+      try {
+        const res = await fetch('/transcript', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, whisper_model: whisperModel }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          showError(data.error || 'An unknown error occurred.');
+          return;
+        }
+
+        setLoading(false);
+        currentTranscript = data.transcript;
+        currentTitle = data.title || url;
+        renderResult(data);
+      } catch (err) {
+        showError('Network error: ' + err.message);
+      }
+    }
+
+    function renderResult(data) {
+      // Meta badges
+      document.getElementById('meta-platform').textContent = data.platform || 'Unknown';
+      document.getElementById('meta-source').textContent = data.source_label || data.source;
+
+      const titleEl = document.getElementById('meta-title');
+      if (data.title) {
+        titleEl.textContent = data.title.length > 50 ? data.title.slice(0, 47) + '...' : data.title;
+        titleEl.style.display = '';
+      } else {
+        titleEl.style.display = 'none';
+      }
+
+      // Full text
+      document.getElementById('transcript-text').textContent = data.transcript;
+
+      // Segments
+      const list = document.getElementById('segments-list');
+      list.innerHTML = '';
+      if (data.segments && data.segments.length > 0) {
+        data.segments.forEach(seg => {
+          const item = document.createElement('div');
+          item.className = 'segment-item';
+          item.innerHTML = `
+            <span class="segment-ts">${formatTime(seg.start)}</span>
+            <span class="segment-text">${escapeHtml(seg.text)}</span>
+          `;
+          list.appendChild(item);
+        });
+      } else {
+        list.innerHTML = '<div style="color:var(--text-muted);font-size:0.85rem;padding:0.5rem">No timestamp data available.</div>';
+      }
+
+      resultArea.style.display = 'block';
+      resultArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copyTranscript() {
+      if (!currentTranscript) return;
+      navigator.clipboard.writeText(currentTranscript).then(() => {
+        const flash = document.getElementById('copied-flash');
+        flash.classList.add('show');
+        setTimeout(() => flash.classList.remove('show'), 1800);
+      });
+    }
+
+    function downloadTranscript() {
+      if (!currentTranscript) return;
+      const blob = new Blob([currentTranscript], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const safe = (currentTitle || 'transcript').replace(/[^a-z0-9\s_-]/gi, '').trim().replace(/\s+/g, '_').slice(0, 60);
+      a.download = (safe || 'transcript') + '.txt';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+  </script>
+</body>
+</html>
